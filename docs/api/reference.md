@@ -842,7 +842,7 @@ daily プラン（日次型・1GB/day）:
 #### 予約できる件数
 
 1 つの SIM に対して予約できるのは **最大 3 件** です。上限にカウントされるのは `status` が
-`Reserved`（未実行）の予約のみで、`Executed`（実行済み）や取り消し済みの予約は含みません。
+`Reserved`（未実行）の予約のみで、`Executed`（実行済み）・`Failed`（失敗）や、即時リチャージの `force` で取り消された予約は含みません。
 
 そのため「通算 4 件目」ではなく「未実行の予約が同時に 4 件になる」タイミングで
 `LIMIT_EXCEEDED` になります。3 件予約済みでも、そのうち 1 件が実行されれば次の予約を作成できます。
@@ -911,6 +911,9 @@ daily プラン（日次型・1GB/day）:
 
 予約直後は `status` が `Reserved` となり、実行後に `Executed` へ変わります。
 
+1 つの SIM に予約が複数ある場合は、予約した順（`reserved_at` の古い順）で 1 件ずつ実行されます。
+1 回の実行で適用されるのは 1 件だけで、残りの予約は次に実行条件を満たした時点で順番どおり適用されます。
+
 ---
 
 ### ListRechargeReservations
@@ -924,7 +927,7 @@ daily プラン（日次型・1GB/day）:
 | パラメータ | 型 | 必須 | デフォルト | 説明 |
 |---|---|---|---|---|
 | `sim_id` | string | No | - | 特定 SIM でフィルタ |
-| `status` | string | No | - | ステータスでフィルタ。`Reserved` / `Executed` / `Failed`。大文字始まりのみ有効で、値が一致しない場合は `400`。取り消し済み（`Cancelled`）の予約は一覧に含まれないため、フィルタ値としても指定できません |
+| `status` | string | No | - | ステータスでフィルタ。`Reserved` / `Executed` / `Failed`。大文字始まりのみ有効で、値が一致しない場合は `400`。即時リチャージの `force` で取り消された（`Cancelled`）予約は一覧に含まれないため、フィルタ値としても指定できません |
 | `page_size` | integer | No | 200 | 1ページあたりの件数 |
 | `cursor` | string | No | - | ページネーションカーソル |
 
@@ -936,8 +939,8 @@ daily プラン（日次型・1GB/day）:
 {
   "reservations": [
     {
-      "reservation_id": "rsv-001",
-      "sim_id": "8981100000000000001",
+      "reservation_id": "RR-00012",
+      "iccid": "8981100000000000001",
       "plan_code": "PLAN-001",
       "status": "Executed",
       "reserved_at": "2026-06-16T10:00:00Z",
@@ -956,11 +959,11 @@ daily プラン（日次型・1GB/day）:
 | フィールド | 型 | 説明 |
 |---|---|---|
 | `reservation_id` | string | 予約 ID |
-| `sim_id` | string | SIM の一意識別子（ICCID） |
+| `iccid` | string | SIM の一意識別子（ICCID）。リクエストの `sim_id` と同じ値です |
 | `plan_code` | string | プランコード |
-| `status` | string | ステータス。`Reserved`（予約済み）/ `Executed`（実行済み）/ `Failed`（失敗）。取り消し済みの予約は一覧に含まれません |
+| `status` | string | ステータス。`Reserved`（予約済み）/ `Executed`（実行済み）/ `Failed`（失敗）。即時リチャージの `force` で取り消された予約は一覧に含まれません |
 | `reserved_at` | string | 予約日時（ISO 8601） |
-| `executed_at` | string\|null | 実行日時（ISO 8601） |
+| `executed_at` | string\|null | 実行日時（ISO 8601）。未実行の予約では `null` |
 
 ---
 
