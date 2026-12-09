@@ -471,11 +471,18 @@ curl -X POST -H "x-api-key: YOUR_API_KEY" \
 
 ```json
 {
-  "reservation_id": "rsv-001",
+  "reservation_id": "RR-00012",
   "status": "Reserved",
   "reserved_at": "2026-06-16T10:00:00Z"
 }
 ```
+
+予約作成の応答に `executed_at` は含まれません。実行日時は後述の予約一覧（`GET /v1/recharges/reservations`）で確認してください。
+
+予約には次の制約があります。
+
+- 1 つの SIM に対して、未実行（`Reserved`）の予約は**最大 3 件**まで作成できます。4 件目を作成しようとすると `400` / `LIMIT_EXCEEDED` になります。実行済み（`Executed`）や失敗（`Failed`）の予約は件数に含まないため、1 件が実行されれば次の予約を作成できます。
+- 利用終了日の当日は、**19:00（JST）以降の予約を受け付けません**（`400` / `BAD_REQUEST`）。当日分の予約は 19:00 までに作成してください。利用終了日より前であれば、時刻による制限はありません。
 
 ### リチャージの実行タイミング
 
@@ -490,12 +497,49 @@ curl -X POST -H "x-api-key: YOUR_API_KEY" \
 
 予約直後は `status` が `Reserved` となり、実行後に `Executed` へ変わります。
 
+1 つの SIM に予約が複数ある場合は、予約した順（`reserved_at` の古い順）で 1 件ずつ実行されます。
+1 回の実行で適用されるのは 1 件だけで、残りの予約は次に実行条件を満たした時点で順番どおり適用されます。
+
 ### 予約一覧の確認
 
 ```bash
 curl -H "x-api-key: YOUR_API_KEY" \
   "https://api.misora-connect.com/v1/recharges/reservations"
 ```
+
+```json
+{
+  "reservations": [
+    {
+      "reservation_id": "RR-00013",
+      "iccid": "8981100000000000001",
+      "plan_code": "PLAN-001",
+      "status": "Reserved",
+      "reserved_at": "2026-06-20T09:00:00Z",
+      "executed_at": null
+    },
+    {
+      "reservation_id": "RR-00012",
+      "iccid": "8981100000000000001",
+      "plan_code": "PLAN-001",
+      "status": "Executed",
+      "reserved_at": "2026-06-16T10:00:00Z",
+      "executed_at": "2026-06-18T12:00:02Z"
+    }
+  ],
+  "total_count": 2,
+  "page_size": 200,
+  "has_more": false,
+  "next_cursor": null
+}
+```
+
+予約ごとの `executed_at` は実行日時で、未実行の予約では `null` です。
+即時リチャージの `force` で取り消された予約は一覧に含まれません。
+
+一覧は新しい予約から順に、カーソル方式でページを分けて返します。`has_more` が `true` のときは、
+`next_cursor` の値を `cursor` パラメータに指定して次のページを取得してください。
+1 ページあたりの件数は `page_size`（既定値 200）で指定できます。
 
 次のフィルタリングオプションを利用できます。
 
@@ -533,7 +577,7 @@ curl -X POST -H "x-api-key: YOUR_API_KEY" \
   "sim_id": "8981100000000000001",
   "plan_code": "PLAN-001",
   "status": "Executed",
-  "reservation_id": "rsv-001",
+  "reservation_id": "RR-00014",
   "sync_status": "実行中",
   "superseded_reservation_ids": [],
   "error_code": null,
